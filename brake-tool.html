@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Brake sizing tool, Tyler Bartlett</title>
+<meta name="description" content="An interactive Formula SAE brake calculator. Enter the car's weight, geometry, rotors, pedal ratio and master cylinders to see which axle locks first, the pedal force needed, how caliper pairs compare, and the full worked calculation. Blue datasheet look with a side view of the car.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0d1226,#eef1ff);--mut:light-dark(#4c5470,#a9b2d3);--zone:light-dark(#eef2ff,#141a30);--line:light-dark(#c3cdf2,#2f3a63);--blue:#1240e0;--acc:light-dark(#1240e0,#8ea6ff);--rear:light-dark(#c2410c,#ff9a62);--ok:light-dark(#0b6b4f,#5fd6ab);--bad:light-dark(#b3142f,#ff8b9b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+body{margin:0}*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:auto}
+header{background:var(--blue);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px))}
+header.band{padding-top:calc(env(safe-area-inset-top,0px) + 1.75rem);padding-bottom:1.5rem}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;font-weight:600;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,46px)}h2{font-size:clamp(23px,3vw,30px);margin-bottom:8px}h3{font-size:17px}
+p{margin:6px 0;max-width:70ch}.mut{color:var(--mut)}
+.zone{background:var(--zone)}
+.cols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:32px;align-items:center}
+#verdict{font:600 clamp(24px,3.2vw,34px)/1.15 "Space Grotesk",sans-serif;margin-bottom:10px}
+svg{width:100%;height:auto;display:block}
+.bar{margin:14px 0}.bar div{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.trk{height:22px;background:var(--bg);border:1px solid var(--line);display:block!important;margin-top:4px}
+.trk i{display:block;height:100%;max-width:100%}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:18px 24px;margin-top:18px}
+label{display:block;font-weight:600;font-size:14px}
+label small{font-size:13px;font-weight:400;color:var(--mut);display:block}
+input,select{width:100%;height:44px;font:16px Inter,sans-serif;padding:0 10px;background:var(--bg);color:var(--ink);border:1px solid var(--line);margin-top:4px}
+input.ph{border-style:dashed;border-color:var(--rear)}
+button{min-height:44px;padding:0 18px;font:600 15px Inter,sans-serif;background:var(--blue);color:#fff;border:0;cursor:pointer}
+button.alt{background:none;color:var(--ink);border:1px solid var(--line)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px;align-items:center}
+table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums;margin-top:14px}
+th,td{text-align:start;padding:10px 8px;border-bottom:1px solid var(--line)}
+tr.me td{background:var(--zone);font-weight:600}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}
+ol{padding-left:1.4em}li{margin:0 0 16px;padding-left:4px}li b{display:block}li code{display:block;font:15px/1.6 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:32px}
+a{color:var(--acc)}
+@media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:400;color:var(--mut)}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head><body>
+
+<header class="band"><div class="in"><p style="margin:0 0 10px"><a href="index.html" style="color:#fff;display:inline-block;padding:10px 0">Back to Tyler Bartlett</a></p><h1>Brake sizing tool</h1><p>Will the car lock all four wheels, and which end goes first?</p><p id="phc" style="font-weight:600"></p></div></header>
+
+<section class="band zone"><div class="in cols">
+<svg viewBox="0 0 640 300" role="img" aria-label="Side view of the car with wheel loads under full braking">
+<rect y="232" width="640" height="68" fill="var(--line)"/>
+<ellipse cx="320" cy="236" rx="285" ry="8" fill="var(--mut)" opacity=".45"/>
+<path d="M22 208 L30 186 L150 168 Q215 150 262 146 L300 146 L318 196 L372 196 L392 104 Q402 90 416 104 L432 140 Q520 140 566 172 L572 212 L120 216Z" fill="#1240e0"/>
+<path d="M30 202 L572 196 L572 212 L120 216 L22 208Z" fill="#0a2798"/>
+<path d="M300 146 L320 122" stroke="var(--ink)" stroke-width="6" stroke-linecap="round"/>
+<circle cx="362" cy="116" r="23" fill="var(--rear)"/><path d="M340 112 h24 v12 h-22z" fill="#0d1226"/>
+<path d="M340 146 Q362 134 384 150 L378 196 H326Z" fill="var(--mut)"/>
+<path d="M392 200 Q394 74 410 74 Q424 76 434 142" fill="none" stroke="var(--ink)" stroke-width="7"/>
+<path d="M560 176 V104 M530 100 H606 V112 H530Z" stroke="#0a2798" stroke-width="6" fill="#0a2798"/>
+<g id="wh"></g><g id="ld" font-family="Inter,sans-serif" font-size="17" font-weight="600" fill="var(--ink)"></g>
+</svg>
+<div><div id="verdict" aria-live="polite"></div><p id="sub"></p>
+<div class="bar"><div><span>Front wheels lock</span><span id="fl"></span></div><span class="trk"><i id="fb" style="background:var(--acc)"></i></span></div>
+<div class="bar"><div><span>Rear wheels lock</span><span id="rl"></span></div><span class="trk"><i id="rb" style="background:var(--rear)"></i></span></div>
+<p class="mut" id="scale" style="font-size:14px"></p></div>
+</div></section>
+
+<section class="band"><div class="in"><h2>Your car's numbers</h2><p class="mut">Orange dashed boxes are typical guesses, not Formula Wake data. Type over each one as you get it.</p>
+<div class="grid" id="inp"></div>
+<div class="row"><button id="copy">Copy results</button><button class="alt" id="reset">Reset to placeholders</button><span id="msg" role="status"></span></div></div></section>
+
+<section class="band zone"><div class="in"><h2>How the caliper pairs compare</h2><p>Each pair gets its own best balance bar setting, with the front locking slightly first. Workable pairs are listed first, lightest at the top.</p>
+<table class="stack"><thead><tr><th>Front</th><th>Rear</th><th>4 calipers</th><th>Front balance</th><th>Pedal force</th><th>Result</th></tr></thead><tbody id="tb"></tbody></table>
+<p class="mut" style="font-size:14px">A pair works here if the rotors fit, the balance bar stays between 40% and 60% front, and the pedal force is under your limit. The 40 to 60% range is a rule of thumb; check it against your balance bar.</p></div></section>
+
+<section class="band"><div class="in"><h2>The full calculation, step by step</h2><p class="mut">This updates with your inputs. Work it by hand once and compare.</p><ol id="steps"></ol></div></section>
+
+<section class="band zone"><div class="in two"><div><h2>What this leaves out</h2><p>Rotor heat, pedal travel and fluid volume, brake fade, downforce, engine braking and flex. A caliper pair can pass here and still have too long a pedal or run too hot, so check those before buying.</p><p>Confirm the pad friction figure from the pad maker's data and the final design with your team.</p></div>
+<div><h2>Where the facts come from</h2><p>Caliper bore, weight and rotor size: Wilwood sheets for the <a href="https://www.wilwood.com/PDF/Flyers/fl148.pdf">GP320</a>, <a href="https://www.wilwood.com/PDF/Flyers/fl255.pdf">GP200</a> (<a href="https://www.wilwood.com/Pdf/PressReleaseDetail.aspx?pr=129">weight</a>) and <a href="https://www.wilwood.com/PDF/Flyers/fl40.pdf">PS-1</a>. Piston areas are calculated from bore.</p><p>The <a href="https://www.engr.colostate.edu/organizations/ram-racing-fsae/wp-content/uploads/sites/22/2023/09/FSAE_Rules_2024_V1-compressed.pdf">2024 Formula SAE rules</a> (T.3) call for brakes that can lock all four wheels and two independent hydraulic circuits. Check the current rulebook.</p></div></div></section>
+
+<script>{
+const $=i=>document.getElementById(i),PI=Math.PI;
+const C=[{n:'GP320',p:4,d:1.25,w:1.70,lo:9,hi:11},{n:'GP200',p:2,d:1.25,w:.90,lo:0,hi:11},{n:'PS-1, 1.12" bore',p:2,d:1.12,w:.93,lo:6,hi:9},{n:'PS-1, 1.00" bore',p:2,d:1,w:.93,lo:6,hi:9}];
+const F=[['W','Car weight with driver','lb',660,50,3000],['ff','Weight on front wheels','%, standing still',48,20,80],['L','Wheelbase','in',61,30,150],['h','Center of gravity height','in',12,3,40],['D','Tire outside diameter','in',20.5,10,35],['mu','Tire grip','friction coefficient',1.5,.2,3],['Rf','Front rotor diameter','in',10,4,16],['Rr','Rear rotor diameter','in',9,4,16],['pm','Pad friction','coefficient',.45,.1,1],['po','Pad center from rotor edge','in',.75,.1,1.9],['pr','Pedal ratio',': 1',5,1,12],['mf','Front master cylinder','bore, in',.625,.3,1.5],['mr','Rear master cylinder','bore, in',.7,.3,1.5],['b','Balance bar','% to front',57,20,80],['lim','Highest comfortable pedal force','lb',100,10,450]];
+let S={v:{},cf:0,cr:1};
+try{const o=JSON.parse(localStorage.getItem('brake1'));if(o&&o.v)S=o}catch(e){}
+const val=k=>{const f=F.find(x=>x[0]==k);return S.v[k]??f[3]};
+const opt=s=>C.map((c,i)=>`<option value="${i}"${i==s?' selected':''}>${c.n.replace(/"/g,'&quot;')}</option>`).join('');
+function form(){$('inp').innerHTML=`<label>Front caliper<small>Wilwood</small><select id="cf">${opt(S.cf)}</select></label><label>Rear caliper<small>Wilwood</small><select id="cr">${opt(S.cr)}</select></label>`+F.map(f=>`<label>${f[1]}<small>${f[2]}</small><input id="i-${f[0]}" type="number" inputmode="decimal" step="any" min="${f[4]}" max="${f[5]}" value="${val(f[0])}"></label>`).join('')}
+// core model: lb, in, psi
+function solve(v,a,c,b){
+ const x=v.h/v.L,Rt=v.D/2,s=v.ff/100,dW=v.W*v.mu*x,Nf=v.W*s+dW,Nr=v.W*(1-s)-dW;
+ const A=q=>q.p/2*PI*q.d**2/4,M=d=>PI*d**2/4;
+ const ax=(q,N,rot,m)=>{const T=v.mu*N/2*Rt,re=rot/2-v.po,P=T/(2*v.pm*A(q)*re);return{T,re,A:A(q),P,M:M(m),rod:P*M(m),N}};
+ const f=ax(a,Nf,v.Rf,v.mf),r=ax(c,Nr,v.Rr,v.mr);
+ const best=f.rod/(f.rod+r.rod);b=b??Math.min(.98,best+.02);
+ // pedal force at which each axle locks once the other is also locked
+ let pf=f.rod/b/v.pr,pr=r.rod/(1-b)/v.pr;const front=pf<=pr,all=Math.max(pf,pr);
+ // the first axle locks before full weight transfer
+ const kf=v.mu*Nf/pf,kr=v.mu*Nr/pr;
+ if(front)pf=v.mu*v.W*s/(kf-v.mu*(kf+kr)*x);else pr=v.mu*v.W*(1-s)/(kr+v.mu*(kf+kr)*x);
+ return{dW,Nf,Nr,Rt,f,r,best,b,pf,pr,front,all}}
+const fit=(q,d)=>d>=q.lo&&d<=q.hi,n=(x,d=0)=>x.toFixed(d);
+let last='';
+function run(){
+ const v={};let bad='';
+ for(const f of F){v[f[0]]=val(f[0]);const e=$('i-'+f[0]),t=parseFloat(e.value);e.classList.toggle('ph',!(f[0] in S.v));if(!(t>=f[4]&&t<=f[5]))bad=bad||`${f[1]} should be between ${f[4]} and ${f[5]}.`}
+ const k=F.filter(f=>!(f[0] in S.v)).length;$('phc').textContent=k?`${k} of ${F.length} inputs are still placeholders, so treat the results as a demo.`:'All inputs are your own numbers.';
+ const a=C[S.cf],c=C[S.cr],r=solve(v,a,c,v.b/100);
+ if(!bad&&r.Nr<=0)bad='With these numbers the rear wheels lift off the ground. Check grip, wheelbase and center of gravity height.';
+ if(!bad&&(r.f.re<=0||r.r.re<=0))bad='The pad sits past the middle of the rotor. Check rotor size and pad position.';
+ if(bad){$('verdict').textContent='Check an input';$('sub').textContent=bad;for(const i of['fl','rl','tb','steps','ld','scale'])$(i).textContent='';$('fb').style.width=$('rb').style.width=0;last=bad;return}
+ const nf=[!fit(a,v.Rf)&&`front rotor (${v.Rf} in)`,!fit(c,v.Rr)&&`rear rotor (${v.Rr} in)`].filter(Boolean);
+ const over=r.all>v.lim;
+ $('verdict').textContent=nf.length?`This caliper doesn't fit the ${nf.join(' or ')}`:over?`All four lock, but it takes ${n(r.all)} lb on the pedal`:r.front?`All four wheels lock at ${n(r.all)} lb, front first`:`All four lock at ${n(r.all)} lb, but the rear goes first`;
+ $('sub').textContent=nf.length?'Pick a rotor size within the caliper maker’s range.':over?'That is above your comfortable limit. Try a higher pedal ratio, smaller master cylinders or bigger rotors.':r.front?'Front first is what you want: the car stays straight and only loses steering.':`Rear first can spin the car. Move the balance bar above ${n(r.best*100)}% front.`;
+ $('fl').textContent=n(r.pf,1)+' lb';$('rl').textContent=n(r.pr,1)+' lb';
+ $('fb').style.width=Math.min(100,r.pf/v.lim*100)+'%';$('rb').style.width=Math.min(100,r.pr/v.lim*100)+'%';
+ $('scale').textContent=`Full bar = your ${v.lim} lb limit. Even balance would be ${n(r.best*100,1)}% front.`;
+ $('ld').innerHTML=`<text x="124" y="268" text-anchor="middle">Front ${n(r.Nf)} lb</text><text x="500" y="268" text-anchor="middle">Rear ${n(r.Nr)} lb</text><text x="312" y="290" text-anchor="middle" font-size="14" font-weight="400">Weight on each axle at ${v.mu} g of braking</text>`;
+ const R=[];C.forEach((p,i)=>C.forEach((q,j)=>{const z=solve(v,p,q),w=2*(p.w+q.w),ff=fit(p,v.Rf),fr=fit(q,v.Rr);const why=!ff?'Front rotor size':!fr?'Rear rotor size':z.b>.6||z.b<.4?'Balance too far off':z.all>v.lim?'Pedal too heavy':'';R.push({i,j,z,w,why})}));
+ R.sort((x,y)=>!!x.why-!!y.why||x.w-y.w||x.z.all-y.z.all);
+ $('tb').innerHTML=R.map(q=>`<tr class="${q.i==S.cf&&q.j==S.cr?'me':''}"><td>${C[q.i].n}</td><td>${C[q.j].n}</td><td>${n(q.w,2)} lb</td><td>${n(q.z.b*100)}%</td><td>${n(q.z.all)} lb</td><td class="${q.why?'bad':'ok'}">${q.why||'Works'}</td></tr>`).join('');
+ const B=v.b/100,st=[
+ ['Weight that shifts forward','ΔW = W × μ × h ÷ L',`= ${v.W} × ${v.mu} × ${v.h} ÷ ${v.L} = ${n(r.dW,1)} lb`],
+ ['Weight on each axle while braking','Front = W × front share + ΔW;  Rear = W × rear share − ΔW',`Front = ${v.W} × ${n(v.ff/100,3)} + ${n(r.dW,1)} = ${n(r.Nf,1)} lb`,`Rear = ${v.W} × ${n(1-v.ff/100,3)} − ${n(r.dW,1)} = ${n(r.Nr,1)} lb`],
+ ['Torque to lock one wheel','T = μ × (axle weight ÷ 2) × tire radius',`Front = ${v.mu} × ${n(r.Nf/2,1)} × ${n(r.Rt,2)} = ${n(r.f.T)} in·lb`,`Rear = ${v.mu} × ${n(r.Nr/2,1)} × ${n(r.Rt,2)} = ${n(r.r.T)} in·lb`],
+ ['Piston area on one side of the caliper','A = (pistons ÷ 2) × π × bore² ÷ 4',`Front = ${a.p/2} × π × ${a.d}² ÷ 4 = ${n(r.f.A,3)} in²`,`Rear = ${c.p/2} × π × ${c.d}² ÷ 4 = ${n(r.r.A,3)} in²`],
+ ['Effective rotor radius','r = rotor diameter ÷ 2 − pad center offset',`Front = ${v.Rf} ÷ 2 − ${v.po} = ${n(r.f.re,3)} in`,`Rear = ${v.Rr} ÷ 2 − ${v.po} = ${n(r.r.re,3)} in`],
+ ['Fluid pressure needed','P = T ÷ (2 × pad friction × A × r)   (2 because pads grip both faces)',`Front = ${n(r.f.T)} ÷ (2 × ${v.pm} × ${n(r.f.A,3)} × ${n(r.f.re,3)}) = ${n(r.f.P)} psi`,`Rear = ${n(r.r.T)} ÷ (2 × ${v.pm} × ${n(r.r.A,3)} × ${n(r.r.re,3)}) = ${n(r.r.P)} psi`],
+ ['Force on each master cylinder','F = P × π × bore² ÷ 4',`Front = ${n(r.f.P)} × ${n(r.f.M,4)} = ${n(r.f.rod,1)} lb`,`Rear = ${n(r.r.P)} × ${n(r.r.M,4)} = ${n(r.r.rod,1)} lb`],
+ ['Pedal force to lock all four','Pedal = F ÷ (balance share × pedal ratio); the larger one governs',`Front = ${n(r.f.rod,1)} ÷ (${n(B,2)} × ${v.pr}) = ${n(r.f.rod/B/v.pr,1)} lb`,`Rear = ${n(r.r.rod,1)} ÷ (${n(1-B,2)} × ${v.pr}) = ${n(r.r.rod/(1-B)/v.pr,1)} lb`,`All four locked at ${n(r.all,1)} lb. The axle with the smaller number locks first. The bars above show it locking a little differently from this figure, because full weight transfer hasn't happened yet.`]];
+ $('steps').innerHTML=st.map(s=>`<li><b>${s[0]}</b><span class="mut">${s[1]}</span>${s.slice(2).map(t=>`<code>${t}</code>`).join('')}</li>`).join('');
+ last=`Brake sizing: ${a.n} front, ${c.n} rear\n${$('verdict').textContent}\nFront pressure ${n(r.f.P)} psi, rear ${n(r.r.P)} psi\nPlaceholder inputs remaining: ${k} of ${F.length}\n`+F.map(f=>`${f[1]}: ${v[f[0]]} (${f[2]})${f[0] in S.v?'':' [placeholder]'}`).join('\n');
+}
+const save=()=>{try{localStorage.setItem('brake1',JSON.stringify(S))}catch(e){}};
+$('wh').innerHTML=[124,500].map((x,i)=>`<circle cx="${x}" cy="186" r="48" fill="#151a2b"/><circle cx="${x}" cy="186" r="31" fill="#c9d1ea"/><circle cx="${x}" cy="186" r="${i?20:24}" fill="#7f89a8"/><circle cx="${x}" cy="186" r="8" fill="#151a2b"/><path d="M${x+8} ${186-24} a26 26 0 0 1 16 16 l-10 6 a14 14 0 0 0 -10 -10z" fill="${i?'var(--rear)':'#4a70ff'}"/>`).join('');
+form();run();
+$('inp').addEventListener('input',e=>{const i=e.target.id;if(i=='cf'||i=='cr')S[i]=+e.target.value;else{const f=F.find(x=>'i-'+x[0]==i),t=parseFloat(e.target.value);if(t>=f[4]&&t<=f[5])S.v[f[0]]=t}save();run()});
+$('reset').onclick=()=>{S={v:{},cf:0,cr:1};save();form();run();$('msg').textContent='Reset.'};
+$('copy').onclick=()=>{const no=()=>$('msg').textContent="Couldn't copy here.";try{navigator.clipboard.writeText(last).then(()=>$('msg').textContent='Copied.',no)}catch(e){no()}};
+}</script>
+
+</body></html>
